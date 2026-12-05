@@ -1,9 +1,15 @@
 node_modules/
+.bsh/
+.bsh-run/
+.bsh-spill/
 dist/
 .env
 *.log
 .DS_Store
 .jj/
+.yarn/
+.vscode/
+.idea/
 
 # TypeScript
 *.tsbuildinfo

@@ -1,4 +1,4 @@
-import { BrainOS,tool, version } from '../src/index.js';
+import { BrainOS, defineTool, version } from '../src/index.js';
 
 async function main() {
   console.log(`\n=== 09-system-prompt.ts - System Prompt Demo (v${version()}) ===\n`);
@@ -36,7 +36,10 @@ async function main() {
   await tutor.close();
 
   console.log('\n--- System prompt constraining tool-using agent ---');
-  const addTool = tool('Add', 'Add two numbers', (args: any) => String(args.a + args.b));
+  const addTool = defineTool('Add', 'Add two numbers')
+    .required('a', 'number', 'first addend')
+    .required('b', 'number', 'second addend')
+    .handle(({ a, b }: any) => String(a + b));
   const calculator = await brain.agent('calculator')
     .with_tools(addTool)
     .with_systemPrompt('You are a strict calculator. You MUST use the Add tool for every arithmetic question. Never compute in your head.')

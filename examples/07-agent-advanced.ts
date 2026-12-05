@@ -1,4 +1,4 @@
-import { BrainOS, tool, version } from '../src/index.js';
+import { BrainOS, defineTool, version } from '../src/index.js';
 
 async function main() {
   console.log(`\n=== 07-agent-advanced.ts - Agent Advanced Demo (v${version()}) ===\n`);
@@ -6,7 +6,10 @@ async function main() {
   const brain = new BrainOS();
   await brain.start();
 
-  const addTool = tool('Add', 'Add two numbers', (args: any) => String(args.a + args.b));
+  const addTool = defineTool('Add', 'Add two numbers')
+    .required('a', 'number', 'first addend')
+    .required('b', 'number', 'second addend')
+    .handle(({ a, b }: any) => String(a + b));
 
   console.log('--- BrainOS.with() static factory ---');
   const quickBuilder = brain.agent('quick');

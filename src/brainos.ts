@@ -1,5 +1,13 @@
 import * as jsbos from '@open1s/jsbos';
-import { AgentBuilder, Agent, McpStatusCallback, DEFAULT_MODEL, DEFAULT_BASE_URL } from './agent.js';
+import {
+  AgentBuilder,
+  Agent,
+  AgentBuilderOptions,
+  McpStatusCallback,
+  FallbackProvider,
+  DEFAULT_MODEL,
+  DEFAULT_BASE_URL,
+} from './agent.js';
 
 interface BrainOSOptions {
   model?: string;
@@ -7,6 +15,19 @@ interface BrainOSOptions {
   apiKey?: string;
   apiMode?: string;
   reasoningEffort?: string;
+  maxRetries?: number;
+  maxSteps?: number;
+  maxTokens?: number;
+  temperature?: number;
+  timeoutSecs?: number;
+  toolOutputCap?: number;
+  parallelToolCalls?: boolean;
+  webSearch?: boolean;
+  contextBudget?: number;
+  skillCatalogue?: boolean;
+  personaComplete?: boolean;
+  compactionInputTokens?: number;
+  fallbacks?: FallbackProvider[];
   onMcpStatus?: McpStatusCallback;
 }
 
@@ -44,12 +65,28 @@ export class BrainOS {
     const model = this._options.model || gm.model || DEFAULT_MODEL;
     const apiMode = this._options.apiMode || gm.api_mode;
     const reasoningEffort = this._options.reasoningEffort || gm.reasoning_effort;
+    const maxRetries = this._options.maxRetries ?? gm.max_retries;
+    const maxSteps = this._options.maxSteps ?? gm.max_steps;
+    const contextBudget = this._options.contextBudget ?? gm.context_budget;
+    const toolOutputCap = this._options.toolOutputCap ?? gm.tool_output_cap;
+    const parallelToolCalls = this._options.parallelToolCalls ?? gm.parallel_tool_calls;
+    const webSearch = this._options.webSearch ?? gm.web_search;
+    const skillCatalogue = this._options.skillCatalogue ?? gm.skill_catalogue;
+    const compactionInputTokens = this._options.compactionInputTokens ?? gm.compaction_input_tokens;
 
     this._options.apiKey = apiKey;
     this._options.baseUrl = baseUrl;
     this._options.model = model;
     this._options.apiMode = apiMode;
     this._options.reasoningEffort = reasoningEffort;
+    this._options.maxRetries = maxRetries;
+    this._options.maxSteps = maxSteps;
+    this._options.contextBudget = contextBudget;
+    this._options.toolOutputCap = toolOutputCap;
+    this._options.parallelToolCalls = parallelToolCalls;
+    this._options.webSearch = webSearch;
+    this._options.skillCatalogue = skillCatalogue;
+    this._options.compactionInputTokens = compactionInputTokens;
 
     const busConfig = this._options.bus || { mode: 'peer' };
     this._bus = await jsbos.Bus.create(busConfig as any);
@@ -59,11 +96,22 @@ export class BrainOS {
     return this;
   }
 
+  /**
+   * Close the bus. jsbos 4.1.27's `Bus.close()` shuts the underlying Zenoh
+   * session, aborts running bus tasks and releases their handles — without it
+   * a started bus keeps the process alive after `stop()`.
+   */
   async stop(): Promise<void> {
-    if (this._bus) {
-      this._bus = null;
-    }
+    const bus = this._bus;
+    this._bus = null;
+    this._session = null;
     this._started = false;
+    if (!bus) return;
+    try {
+      await bus.close();
+    } catch (e) {
+      console.warn(`[ezbos] failed to close the bus: ${e}`);
+    }
   }
 
   get isStarted(): boolean {
@@ -75,18 +123,7 @@ export class BrainOS {
     return this;
   }
 
-  agent(name: string = 'assistant', options: {
-    model?: string;
-    baseUrl?: string;
-    apiKey?: string;
-    systemPrompt?: string;
-    temperature?: number;
-    timeoutSecs?: number;
-    maxTokens?: number;
-    apiMode?: string;
-    reasoningEffort?: string;
-    onMcpStatus?: McpStatusCallback;
-  } = {}): AgentBuilder {
+  agent(name: string = 'assistant', options: Omit<AgentBuilderOptions, 'session'> = {}): AgentBuilder {
     if (!this._started) {
       throw new Error('BrainOS not started. Call start() first.');
     }
@@ -96,7 +133,7 @@ export class BrainOS {
     return new AgentBuilder(name, {
       ...defaults,
       ...options,
-      onMcp: options.onMcpStatus ?? brainOnMcpStatus,
+      onMcp: options.onMcpStatus ?? options.onMcp ?? brainOnMcpStatus,
       session: this._session,
     });
   }
@@ -136,9 +173,6 @@ export class BrainOS {
   async queryable(topic: string, handler?: (input: string) => any): Promise<QueryableServer> {
     if (!this._started) throw new Error('BrainOS not started');
     const q = await this._bus!.createQueryable(topic);
-    if (handler) {
-      (q as any)._handler = handler;
-    }
     return new QueryableServer(q, handler);
   }
 
@@ -306,6 +340,11 @@ export class QueryableServer {
       return handler(input);
     });
   }
+
+  /** Stop serving, aborting the handler task and dropping the subscription. */
+  async stop(): Promise<void> {
+    await this._inner.stop();
+  }
 }
 
 export class CallerClient {
@@ -368,5 +407,10 @@ export class CallableServer {
       if (e) throw e;
       return handler(input);
     });
+  }
+
+  /** Stop serving, aborting the handler task and dropping the subscription. */
+  async stop(): Promise<void> {
+    await this._inner.stop();
   }
 }

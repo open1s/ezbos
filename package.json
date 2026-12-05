@@ -32,7 +32,8 @@
     "example:messaging": "tsx examples/08-brainos-messaging.ts",
     "example:system-prompt": "tsx examples/09-system-prompt.ts",
     "example:multimodal": "tsx examples/10-multimodal.ts",
-    "example:cancel": "tsx examples/11-cancel.ts"
+    "example:cancel": "tsx examples/11-cancel.ts",
+    "example:jsbos41": "tsx examples/12-jsbos-4.1.ts"
   },
   "keywords": [
     "ai",
@@ -46,7 +47,7 @@
     "url": "https://github.com/open1s/ezbos"
   },
   "dependencies": {
-    "@open1s/jsbos": "^3.0.2",
+    "@open1s/jsbos": "^4.1.27",
     "zod": "^4.6.5"
   },
   "devDependencies": {

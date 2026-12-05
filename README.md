@@ -2,6 +2,10 @@
 
 Simple BrainOS - Easy wrapper for [@open1s/jsbos](https://www.npmjs.com/package/@open1s/jsbos). Build AI agents with tools, hooks, plugins, MCP, skills, and messaging.
 
+This release tracks `@open1s/jsbos` 4.1.27: every run-shape option and agent
+capability that version added is reachable from ezbos, and `BrainOS.stop()`
+closes the bus so a finished program exits.
+
 ## Install
 
 ```bash
@@ -96,6 +100,14 @@ const agent = brain.agent('name')
   .withMaxTokens(4096)
   .withApiMode('responses') // 'chat' (default) or 'responses'
   .withReasoningEffort('high') // e.g. 'low' | 'medium' | 'high'
+  .withMaxRetries(3)             // retries after the first transient failure
+  .withMaxSteps(12)              // ReAct step ceiling
+  .withToolOutputCap(32_000)     // most text one tool result may add
+  .withParallelToolCalls()       // run one response's tool calls concurrently
+  .withWebSearch()               // offer the provider's hosted web-search tool
+  .withContextBudget(96_000)     // mid-turn compaction ceiling (0 disables)
+  .withSkillCatalogue()          // advertise skills instead of find_skill
+  .withFallback('https://backup.example/v1', 'vendor/model', 'backup-key')
   .withTools(tool1, tool2)
   .withHooks(hook1, hook2)
   .withPlugins(plugin1)
@@ -107,6 +119,136 @@ const agent = brain.agent('name')
 
 const started = await agent.start();
 ```
+
+## Run Shape
+
+jsbos 4.1.27 added run-shape options; ezbos exposes each as a builder method
+(camelCase) and as a constructor option, so `brain.agent(name, { ... })` can
+set them too.
+
+| Method | Config field | Effect |
+|--------|--------------|--------|
+| `withMaxRetries(n)` | `maxRetries` | Retries after the first transient provider failure (`0` = no retries) |
+| `withMaxSteps(n)` | `maxSteps` | ReAct step ceiling for one run |
+| `withPersonaComplete(flag?)` | `personaComplete` | The system prompt is the whole prompt (no engine guidance appended) |
+| `withCompactionInputTokens(n)` | `compactionInputTokens` | Token ceiling for one compaction (summarizer) request |
+| `withToolOutputCap(n)` | `toolOutputCap` | Most text one tool result may add to the context (`0` = default) |
+| `withParallelToolCalls(flag?)` | `parallelToolCalls` | Run one response's tool calls concurrently |
+| `withWebSearch(flag?)` | `webSearch` | Offer the model the provider's hosted web-search tool |
+| `withContextBudget(n)` | `contextBudget` | Send-side history ceiling for mid-turn compaction (`0` disables) |
+| `withSkillCatalogue(flag?)` | `skillCatalogue` | Advertise skills as a catalogue instead of searching them |
+| `withFallback(baseUrl, model, apiKey?)` | `fallbacks[]` | Alternate endpoint tried in order when the primary fails |
+
+```ts
+const agent = brain.agent('resilient', {
+  maxRetries: 1,
+  maxSteps: 8,
+  toolOutputCap: 16_000,
+  parallelToolCalls: true,
+});
+```
+
+## Planning, Steering and Deferral
+
+`withPlanTool()` registers the `update_plan` tool so the model keeps a working
+plan; a running agent reads and edits it with `planItems()`, `setPlan()`,
+`clearPlan()` and `addPlanTool()`.
+
+```ts
+const started = await brain.agent('planner').withPlanTool().start();
+console.log(started.planItems()); // [{ text, status }]
+started.setPlan([{ text: 'read the failing test', status: 'pending' }]);
+// Plain strings are accepted too; they become `pending` items.
+started.setPlan(['read the failing test', 'fix it', { text: 'ship', status: 'completed' }]);
+```
+
+`status` is one of `pending`, `in_progress` or `completed` and defaults to
+`pending`. ezbos normalizes the items, so a bare string never reaches jsbos's
+strict `PlanItem` decoder.
+
+A turn can be steered mid-run, and tools can be kept out of the advertised
+array while staying callable:
+
+```ts
+started.steer('also check the changelog', /* ticket */ 1);
+console.log(started.steerDepth());            // queued steers
+started.takeUndeliveredSteers();              // recall what no step consumed
+
+brain.agent('quiet')
+  .deferTool('internal_debug')
+  .deferToolPrefix('mcp__')
+  .start()
+  .then((a) => {
+    a.isDeferredTool('internal_debug'); // true — still callable by name
+    a.hasDeferredTools();               // true
+  });
+```
+
+## Live Additions
+
+A running turn sees live tools, prompt sections and skills without a restart.
+
+```ts
+await started.addLiveTool(defineTool({ /* ... */ }));
+started.removeLiveTools(['my_tool']);
+
+started.addLivePromptSection('Workspace rules: ...');
+started.removeLivePromptSection('Workspace rules: ...');
+
+started.registerSkill('reviewer', 'Code review', 'Be thorough.');
+started.addLiveSkill('api', 'API design', 'Follow REST.');
+started.addLiveSkillsFromDir('./skills');
+started.listSkills();
+started.removeSkillsByNames(['reviewer']);
+```
+
+Builder-side equivalents register before the first turn:
+`registerSkill(name, description, content, path?)` and
+`withPromptSection(section)`.
+
+## Memory
+
+Attach a lexical memory store (`Memory` from jsbos) and the agent recalls
+matching items into the prompt. With `autoRemember`, every prompt/answer pair
+is stored after the call.
+
+```ts
+import { BrainOS, Memory } from '@open1s/ezbos';
+
+const memory = new Memory();
+memory.add('Deploys run on Fridays');
+
+const agent = await brain.agent('assistant')
+  .withMemory(memory, { limit: 5, autoRemember: true })
+  .start();
+
+await agent.ask('When do deploys run?'); // recalled block is prepended
+agent.recall('deploys');
+agent.remember('A new fact');
+agent.forget(id);
+agent.forgetAll();
+```
+
+`withMemory`, `remember`, `recall`, `recalledContext`, `forget` and
+`forgetAll` exist on both the builder and the started agent.
+
+## Goal, Jobs and Bash Tools
+
+```ts
+import { Goal, GoalStore, JobRegistry } from '@open1s/ezbos';
+
+const jobs = new JobRegistry();
+const goal = Goal.create('Ship the 4.1.27 update', 5);
+const agent = await brain.agent('worker')
+  .withGoalTools(new GoalStore(goal)) // get_goal / update_goal
+  .withJobTools(jobs, 'session-1')    // job_output / job_kill
+  .withBash('bash', process.cwd(), jobs, 'session-1')
+  .start();
+```
+
+The started agent exposes the same registrations directly —
+`addGoalTools(store)`, `addJobTools(jobs, session)`, `addBashTool(name?,
+workspaceRoot?, jobs?, session?)`.
 
 ## Multimodal Content
 
@@ -589,6 +731,9 @@ for await (const ev of started.streamEvents('Task', { signal: controller.signal 
 // AI-powered compaction (replaces old messages with LLM summary)
 await started.compactSession();
 
+// Model-driven checkpoint now (null when there is nothing to fold)
+const checkpoint = await started.compactNow();      // { replaced, before_tokens, after_tokens, summary }
+
 // Save/restore
 started.saveSession('./session.json');
 started.restoreSession('./session.json');
@@ -600,6 +745,64 @@ started.clearSession();
 const json = started.exportSession();
 started.importSession(json);
 ```
+
+4.1.27 adds direct history access and an opaque session context:
+
+```ts
+started.messages;                       // the conversation as jsbos serializes it
+started.addMessage('user', 'hello');    // append a turn
+started.saveMessageLog('./log.json');   // messages only
+started.restoreMessageLog('./log.json');
+
+started.sessionContext = { tenant: 'acme' };
+started.sessionContext;                 // carried over the bus
+started.clearSessionContext();
+```
+
+### Lifecycle
+
+`BrainOS.stop()` closes the bus — jsbos 4.1.27's `Bus.close()` shuts the
+underlying Zenoh session and aborts running bus tasks, which is what lets a
+finished process exit. Servers stop explicitly:
+
+```ts
+const q = await brain.queryable('math', (input) => String(Number(input) * 2));
+await q.start();
+// ...
+await q.stop();      // QueryableServer.stop()
+await rpc.stop();    // CallableServer.stop()
+
+await agent.close(); // stop any in-flight run, release the agent
+await brain.stop();  // close the bus
+```
+
+`agent.stop({ clearSession: true })` stops a run and optionally clears the
+session; `agent.isRunning()` reports whether a run is in flight.
+
+`start()` also waits out a transient borrow of the agent: jsbos refuses its
+synchronous setters with `…: the agent is running` while any borrow is in
+flight, including the short one the engine takes right after a JS-callback tool
+is registered. A start that registers tools and then features would otherwise
+fail intermittently; ezbos retries those registrations for up to two seconds and
+rethrows anything that is not that refusal.
+
+## jsbos Re-exports
+
+An ezbos program never reaches into `@open1s/jsbos` for the pieces the wrappers
+accept — these are exported from `@open1s/ezbos` too:
+
+| Export | Used for |
+|--------|----------|
+| `Memory`, `withMemory` | lexical long-term memory (see [Memory](#memory)) |
+| `Goal`, `GoalStore` | goal state behind `get_goal` / `update_goal` |
+| `JobRegistry` | the job roster behind `job_output` / `job_kill` |
+| `ToolDef`, `ToolRegistry` | native tool definitions and the registry |
+| `SessionManager`, `Config`, `ConfigLoader`, `BusManager` | engine plumbing |
+| `FerrisHost`, `FerrisHarness`, `FerrisManifest`, `FerrisManifestBuilder` | Rust extension hosting |
+| `estimateTokens`, `renderTemplate` | token estimate and prompt templating |
+| `jsbos` | the whole upstream namespace |
+
+`version` and `initTracing` are re-exported as before.
 
 ### Metrics
 
@@ -675,6 +878,8 @@ const server = await brain.queryable('math', (input) => {
   return String(n * n);
 });
 await server.start();
+// ... serve, then release the subscription
+await server.stop();
 
 // Client
 const client = await brain.query('math');
@@ -726,6 +931,7 @@ await agent.close();
 | `09-system-prompt.ts` | System prompt management and configuration |
 | `10-multimodal.ts` | Multimodal content (images, audio), Content/ContentPart API |
 | `11-cancel.ts` | Tool cancellation via message bus, lifecycle events, cancelable tool pattern |
+| `12-jsbos-4.1.ts` | The 4.1.27 surface without a model call: builder knobs, memory, plan, goal/job tools, session context, teardown |
 
 ```bash
 npm run example:tools
@@ -739,6 +945,7 @@ npm run example:messaging
 npm run example:system-prompt
 npm run example:multimodal
 npm run example:cancel
+npm run example:jsbos41
 ```
 
 ## License

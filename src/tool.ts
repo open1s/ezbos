@@ -1,6 +1,6 @@
 import * as jsbos from '@open1s/jsbos';
 import { z } from 'zod';
-import { ConfigurationError, InvalidArgumentsError, ToolExecutionError } from './errors';
+import { ConfigurationError, InvalidArgumentsError, ToolExecutionError } from './errors.js';
 
 export interface ToolResult {
   success: boolean;

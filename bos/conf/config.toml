@@ -2,8 +2,14 @@
 # bos discovers ./bos/conf from the current working directory and applies it
 # last (merge strategy: override), so these demo defaults win.
 #
-# Demos expect a local OpenAI-compatible endpoint. Ollama works out of the box:
-#   ollama pull gemma4:latest
+# Demos expect a local OpenAI-compatible endpoint on 127.0.0.1:11434/v1.
+# Either Ollama (the default below; run `ollama pull gemma4:latest`), or the
+# local aibroker gateway, whose catalog is served at /v1/models. With aibroker,
+# set model to an entry it routes to a working provider key; a leading
+# `provider/` segment is the aibroker provider name and the engine strips it
+# before the request.
+#   Ollama:   model = "gemma4:latest"
+#   aibroker: model = "<provider>/<model-id>"  (see GET /v1/models)
 [general]
 name = "ezbos-demos"
 version = "1.4.1"

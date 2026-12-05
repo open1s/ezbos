@@ -15,5 +15,26 @@ export * from './content.js';
 export const version = jsbos.version;
 export const initTracing = jsbos.initTracing;
 export const logTestMessage = jsbos.logTestMessage;
-export { McpClient } from '@open1s/jsbos';
-export { ConfigLoader } from '@open1s/jsbos';
+
+// jsbos 4.1.27 primitives re-exported so an ezbos program never has to reach
+// into the jsbos package for the pieces the wrappers accept.
+export {
+  McpClient,
+  ConfigLoader,
+  Config,
+  BusManager,
+  SessionManager,
+  Memory,
+  Goal,
+  GoalStore,
+  JobRegistry,
+  ToolDef,
+  ToolRegistry,
+  FerrisHost,
+  FerrisHarness,
+  FerrisManifest,
+  FerrisManifestBuilder,
+  estimateTokens,
+  renderTemplate,
+  withMemory,
+} from '@open1s/jsbos';

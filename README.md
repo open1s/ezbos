@@ -2,9 +2,11 @@
 
 Simple BrainOS - Easy wrapper for [@open1s/jsbos](https://www.npmjs.com/package/@open1s/jsbos). Build AI agents with tools, hooks, plugins, MCP, skills, and messaging.
 
-This release tracks `@open1s/jsbos` 4.1.27: every run-shape option and agent
-capability that version added is reachable from ezbos, and `BrainOS.stop()`
-closes the bus so a finished program exits.
+This release tracks `@open1s/jsbos` 4.1.36. Every run-shape option and agent
+capability that 4.1.27 added stays reachable from ezbos, and the 4.1.36 runtime
+improvements arrive underneath unchanged code — a request now carries only the
+tool definitions, tool results, skill bodies and context blocks it still
+needs — and `BrainOS.stop()` closes the bus so a finished program exits.
 
 ## Install
 
@@ -148,6 +150,35 @@ const agent = brain.agent('resilient', {
 });
 ```
 
+## Request Hygiene (jsbos 4.1.36)
+
+jsbos 4.1.36 makes a request carry less of what the conversation already holds.
+Nothing here is opt-in: the array a turn offers is rebuilt on every step, and
+each pass below runs by itself.
+
+| Pass | What it does |
+|------|--------------|
+| Discovery ageing | A `find_tool` definition the model never called expires after 300 s; a name the conversation has stopped using is withheld once the request passes the mid-turn ceiling. Either way the tool stays registered and stays callable. |
+| Result folding | A byte-identical tool result repeated later keeps its newest body verbatim; every older copy becomes one line naming the tool and the turn that holds it, so each `tool_call_id` stays paired. |
+| Skill ageing | A loaded skill body unused for 8 user turns keeps its framing and place, and its interior becomes one line naming the skill and the `load_skill` call that restores it. |
+| Context dedup | A context block injected twice in one turn, and the same per-turn slot across turns (runtime snapshot, time context, instructions), is placed once. |
+
+So the offer can be smaller than the registry. Ask for either side, or for the
+difference:
+
+```ts
+agent.tools;                    // ['echo', 'secret', ...]
+agent.toolDefinitions();        // every registered definition, each with `deferred`
+agent.modelToolDefinitions();   // what the next request advertises
+agent.withheldTools();          // ['secret'] — registered, not advertised
+```
+
+A withheld tool is not removed: it is missing from the advertised array, still
+callable by name, and returns to the array when it is called.
+`withContextBudget(n)` arms the ceiling-based passes (aged definitions, aged
+skill bodies); folding, the 300 s discovery clock and context dedup need no
+setting.
+
 ## Planning, Steering and Deferral
 
 `withPlanTool()` registers the `update_plan` tool so the model keeps a working
@@ -181,6 +212,7 @@ brain.agent('quiet')
   .then((a) => {
     a.isDeferredTool('internal_debug'); // true — still callable by name
     a.hasDeferredTools();               // true
+    a.withheldTools();                  // ['internal_debug', ...] — not advertised
   });
 ```
 
@@ -568,6 +600,14 @@ agent.with_mcp_process('files', 'npx', [
 ]);
 ```
 
+A stdio server launched this way inherits the environment of the program that
+started it, so a proxy, a region or a token it needs comes from `process.env`.
+jsbos 4.1.36 can also bind an `env` map to a server in a settings file
+(`[[agent.mcp_servers]]` with `env = { … }` inside the block that owns it), but
+that file is read by the BSH runtime's own agent build: the jsbos JavaScript API
+takes no environment argument, so an ezbos program sets the variables on its own
+process before `start()`.
+
 ### HTTP-based
 
 ```ts
@@ -820,6 +860,10 @@ started.resetMetrics();
 ```ts
 console.log(started.tools);    // ['Add', 'Greet']
 console.log(started.config);   // { model, baseUrl, temperature, ... }
+
+// What the next request advertises, and what it leaves out.
+console.log(started.modelToolDefinitions());
+console.log(started.withheldTools());   // registered but not advertised
 ```
 
 ## Errors
@@ -931,7 +975,7 @@ await agent.close();
 | `09-system-prompt.ts` | System prompt management and configuration |
 | `10-multimodal.ts` | Multimodal content (images, audio), Content/ContentPart API |
 | `11-cancel.ts` | Tool cancellation via message bus, lifecycle events, cancelable tool pattern |
-| `12-jsbos-4.1.ts` | The 4.1.27 surface without a model call: builder knobs, memory, plan, goal/job tools, session context, teardown |
+| `12-jsbos-4.1.ts` | The 4.1 surface without a model call: builder knobs, memory, plan, goal/job tools, request hygiene (`withheldTools`), session context, teardown |
 
 ```bash
 npm run example:tools

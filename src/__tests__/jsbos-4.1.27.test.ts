@@ -487,6 +487,8 @@ describe('jsbos 4.1.27 re-exports', () => {
     assert.equal(typeof ez.estimateTokens('hello'), 'number');
     assert.equal(typeof ez.renderTemplate, 'function');
     assert.equal(typeof ez.withMemory, 'function');
-    assert.equal(ez.jsbos.version(), '4.1.27');
+    // The installed runtime has moved on (see jsbos-4.1.36.test.ts); what this
+    // file pins is that every 4.1.27 surface is still reachable through ezbos.
+    assert.equal(ez.jsbos.version(), '4.1.36');
   });
 });

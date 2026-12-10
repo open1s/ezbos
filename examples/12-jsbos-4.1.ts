@@ -1,9 +1,10 @@
 /**
- * 12-jsbos-4.1.ts — The jsbos 4.1.27 surface, without a model call.
+ * 12-jsbos-4.1.ts — The jsbos 4.1 surface, without a model call.
  *
  * Covers: builder options, memory, plan, goal + job tools, tool registry
- * introspection, session context and the explicit lifecycle that lets the
- * process exit.
+ * introspection, the 4.1.36 request hygiene (a withheld definition leaves the
+ * advertised array but stays registered), session context and the explicit
+ * lifecycle that lets the process exit.
  *
  *   npm run example:jsbos41
  */
@@ -19,7 +20,7 @@ import {
 } from '../src/index.js';
 
 async function main() {
-  console.log(`\n=== 12-jsbos-4.1.ts — jsbos 4.1.27 surface (ezbos v${version()}) ===\n`);
+  console.log(`\n=== 12-jsbos-4.1.ts — jsbos 4.1 surface (ezbos v${version()}) ===\n`);
 
   const brain = new BrainOS();
   await brain.start();
@@ -30,10 +31,10 @@ async function main() {
   memory.add('The staging host is 10.0.4.12.');
 
   // --- Goal and jobs: the stores the goal/job tools read and write
-  const goalStore = new GoalStore(Goal.create('Ship the 4.1.27 upgrade', 5));
+  const goalStore = new GoalStore(Goal.create('Ship the 4.1.36 upgrade', 5));
   const jobs = new JobRegistry();
 
-  // --- Builder: 4.1.27 knobs
+  // --- Builder: run-shape knobs (jsbos 4.1.27 and later)
   const builder = brain
     .agent('jsbos41-demo')
     .withModel('nvidia/meta/llama-3.1-8b-instruct')
@@ -48,7 +49,9 @@ async function main() {
     .withSkillCatalogue(true)
     .withTools(
       tool('echo', 'Echo the input back', (args: any) => ok({ echoed: args.text })),
+      tool('debug_dump', 'Dump internal state', () => ok({ state: 'internal' })),
     )
+    .deferTool('debug_dump')         // registered, but not advertised in a request
     .withMemory(memory, { limit: 3, autoRemember: true })
     .withGoalTools(goalStore)
     .withJobTools(jobs)
@@ -62,8 +65,14 @@ async function main() {
   console.log('deferred tools:   ', agent.hasDeferredTools());
   console.log('tool definitions: ', agent.toolDefinitions().length);
 
+  // --- Request hygiene (jsbos 4.1.36): the array a request carries is rebuilt
+  // per turn, so it can be smaller than the registry. `withheldTools()` reports
+  // the difference: what this agent registered but would not advertise.
+  console.log('advertised:       ', agent.modelToolDefinitions().map((d: any) => d.name).join(', '));
+  console.log('withheld:         ', agent.withheldTools().join(', ') || '(none)');
+
   // --- Memory round trip through the agent
-  agent.remember('The release branch is `v4.1.27`.', { source: 'demo' });
+  agent.remember('The release branch is `v4.1.36`.', { source: 'demo' });
   console.log('recalled context: ', agent.recalledContext('release branch', 2));
 
   // --- Plan

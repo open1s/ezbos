@@ -1065,6 +1065,27 @@ export class Agent {
     return this._inner.modelToolDefinitions();
   }
 
+  /**
+   * Names that are registered but withheld from the request the model is
+   * offered.
+   *
+   * That is the tools `deferTool` / `deferToolPrefix` hide, plus — since jsbos
+   * 4.1.36 rebuilds the array per request — any definition that was aged out,
+   * a `find_tool` discovery the model never called or a name the conversation
+   * stopped using. A withheld tool stays registered and stays callable by
+   * name; only its schema leaves the request. Hosted entries the engine adds
+   * itself (`find_tool`, the provider's `web_search`) are not registered tools
+   * and never appear here.
+   */
+  withheldTools(): string[] {
+    const offered = new Set<string>(
+      (this._inner.modelToolDefinitions() as any[]).map((d: any) => d?.name)
+    );
+    return (this._inner.toolDefinitions() as any[])
+      .map((d: any) => d?.name)
+      .filter((name: any) => typeof name === 'string' && !offered.has(name));
+  }
+
   /** Remove asynchronous tools by name; returns how many were removed. */
   removeTools(names: string[]): number {
     return this._inner.removeTools(names);

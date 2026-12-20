@@ -78,6 +78,12 @@ export interface AgentCreateConfig {
   rateLimitCapacity?: number;
   rateLimitWindowSecs?: number;
   rateLimitMaxRetries?: number;
+  /** Retry backoff in seconds. */
+  rateLimitRetryBackoffSecs?: number;
+  /** Whether to wait automatically when rate limited. */
+  rateLimitAutoWait?: boolean;
+  /** Workspace root whose `MODEL.md` tune applies to this agent's sampling (jsbos 4.1.39). */
+  workspaceRoot?: string;
 }
 
 /** Options accepted by {@link AgentBuilder} and {@link BrainOS.agent}. */
@@ -106,6 +112,10 @@ export interface AgentBuilderOptions {
   rateLimitCapacity?: number;
   rateLimitWindowSecs?: number;
   rateLimitMaxRetries?: number;
+  rateLimitRetryBackoffSecs?: number;
+  rateLimitAutoWait?: boolean;
+  /** Workspace root whose `MODEL.md` tune applies to this agent's sampling (jsbos 4.1.39). */
+  workspaceRoot?: string;
   onMcp?: McpStatusCallback;
   onMcpStatus?: McpStatusCallback;
   session?: any;
@@ -207,6 +217,9 @@ export class AgentBuilder {
       rateLimitCapacity: options.rateLimitCapacity,
       rateLimitWindowSecs: options.rateLimitWindowSecs,
       rateLimitMaxRetries: options.rateLimitMaxRetries,
+      rateLimitRetryBackoffSecs: options.rateLimitRetryBackoffSecs,
+      rateLimitAutoWait: options.rateLimitAutoWait,
+      workspaceRoot: options.workspaceRoot,
     };
     this._onMcpStatus = options.onMcp ?? options.onMcpStatus;
     this._session = options.session;
@@ -327,6 +340,8 @@ export class AgentBuilder {
     rateLimitCapacity?: number;
     rateLimitWindowSecs?: number;
     rateLimitMaxRetries?: number;
+    rateLimitRetryBackoffSecs?: number;
+    rateLimitAutoWait?: boolean;
   }): this { return this.with_resilience(opts); }
 
   // ---- jsbos 4.1.27 run-shape options --------------------------------
@@ -382,6 +397,16 @@ export class AgentBuilder {
   /** Advertise skills as a catalogue instead of searching them on demand. */
   withSkillCatalogue(enabled = true): this {
     this._config.skillCatalogue = enabled;
+    return this;
+  }
+
+  /**
+   * Name the workspace root whose `MODEL.md` tunes this agent's sampling
+   * (jsbos 4.1.39). Only sampling keys apply — a `MODEL.md` never picks a
+   * model or an endpoint.
+   */
+  withWorkspaceRoot(root: string): this {
+    this._config.workspaceRoot = root;
     return this;
   }
 
@@ -538,6 +563,8 @@ export class AgentBuilder {
     rateLimitCapacity?: number;
     rateLimitWindowSecs?: number;
     rateLimitMaxRetries?: number;
+    rateLimitRetryBackoffSecs?: number;
+    rateLimitAutoWait?: boolean;
   }): this {
     if (opts.circuitBreakerMaxFailures !== undefined) {
       this._config.circuitBreakerMaxFailures = opts.circuitBreakerMaxFailures;
@@ -553,6 +580,12 @@ export class AgentBuilder {
     }
     if (opts.rateLimitMaxRetries !== undefined) {
       this._config.rateLimitMaxRetries = opts.rateLimitMaxRetries;
+    }
+    if (opts.rateLimitRetryBackoffSecs !== undefined) {
+      this._config.rateLimitRetryBackoffSecs = opts.rateLimitRetryBackoffSecs;
+    }
+    if (opts.rateLimitAutoWait !== undefined) {
+      this._config.rateLimitAutoWait = opts.rateLimitAutoWait;
     }
     return this;
   }

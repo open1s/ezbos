@@ -28,6 +28,8 @@ interface BrainOSOptions {
   personaComplete?: boolean;
   compactionInputTokens?: number;
   fallbacks?: FallbackProvider[];
+  /** Workspace root whose `MODEL.md` tune applies to the agents' sampling (jsbos 4.1.39). */
+  workspaceRoot?: string;
   onMcpStatus?: McpStatusCallback;
 }
 

@@ -2,11 +2,14 @@
 
 Simple BrainOS - Easy wrapper for [@open1s/jsbos](https://www.npmjs.com/package/@open1s/jsbos). Build AI agents with tools, hooks, plugins, MCP, skills, and messaging.
 
-This release tracks `@open1s/jsbos` 4.1.36. Every run-shape option and agent
-capability that 4.1.27 added stays reachable from ezbos, and the 4.1.36 runtime
-improvements arrive underneath unchanged code — a request now carries only the
-tool definitions, tool results, skill bodies and context blocks it still
-needs — and `BrainOS.stop()` closes the bus so a finished program exits.
+This release tracks `@open1s/jsbos` 4.1.47. Every run-shape option and agent
+capability that 4.1.27 added stays reachable from ezbos, the 4.1.36 request
+hygiene runs underneath unchanged code, and 4.1.39's `MODEL.md` workspace tune
+is now steerable from ezbos: `workspaceRoot` (constructor option,
+`withWorkspaceRoot()`, or a `BrainOS`-level default) names the workspace whose
+`MODEL.md` tunes an agent's sampling. The rate limiter also gained
+`rateLimitRetryBackoffSecs` and `rateLimitAutoWait`, both exposed through
+`withResilience()`.
 
 ## Install
 
@@ -140,6 +143,7 @@ set them too.
 | `withContextBudget(n)` | `contextBudget` | Send-side history ceiling for mid-turn compaction (`0` disables) |
 | `withSkillCatalogue(flag?)` | `skillCatalogue` | Advertise skills as a catalogue instead of searching them |
 | `withFallback(baseUrl, model, apiKey?)` | `fallbacks[]` | Alternate endpoint tried in order when the primary fails |
+| `withWorkspaceRoot(root)` | `workspaceRoot` | Workspace whose `MODEL.md` tunes this agent's sampling (jsbos 4.1.39) |
 
 ```ts
 const agent = brain.agent('resilient', {
@@ -148,6 +152,19 @@ const agent = brain.agent('resilient', {
   toolOutputCap: 16_000,
   parallelToolCalls: true,
 });
+```
+
+### MODEL.md Workspace Tune (jsbos 4.1.39)
+
+A workspace's `MODEL.md` frontmatter can tune sampling — `temperature`,
+`max_tokens`, `reasoning_effort`, `api_mode` — over the settings files for
+every turn in that workspace. It never picks a model or an endpoint. Name the
+workspace and the tune applies; omit it and the settings alone decide:
+
+```ts
+const agent = brain.agent('tuned', { workspaceRoot: '/path/to/workspace' });
+// or: brain.agent('tuned').withWorkspaceRoot('/path/to/workspace');
+// or once for every agent: new BrainOS({ workspaceRoot: '/path/to/workspace' });
 ```
 
 ## Request Hygiene (jsbos 4.1.36)
@@ -354,6 +371,8 @@ agent.withResilience({
   rateLimitCapacity: 5,            // allow 5 requests
   rateLimitWindowSecs: 60,         // per 60 seconds
   rateLimitMaxRetries: 3,          // retry 3 times when limited
+  rateLimitRetryBackoffSecs: 2,    // backoff between rate-limit retries
+  rateLimitAutoWait: true,         // wait automatically when rate limited
 });
 ```
 

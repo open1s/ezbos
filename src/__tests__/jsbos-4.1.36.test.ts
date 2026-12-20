@@ -12,9 +12,9 @@ function definitionsInner(all: any[], offered: any[]) {
   } as any;
 }
 
-describe('jsbos 4.1.36 pin', () => {
+describe('jsbos runtime pin', () => {
   it('runs on the jsbos the package depends on', () => {
-    assert.equal(ez.jsbos.version(), '4.1.36');
+    assert.equal(ez.jsbos.version(), '4.1.47');
   });
 });
 

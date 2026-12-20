@@ -3,8 +3,8 @@
  *
  * Covers: builder options, memory, plan, goal + job tools, tool registry
  * introspection, the 4.1.36 request hygiene (a withheld definition leaves the
- * advertised array but stays registered), session context and the explicit
- * lifecycle that lets the process exit.
+ * advertised array but stays registered), the 4.1.39 MODEL.md workspace tune,
+ * session context and the explicit lifecycle that lets the process exit.
  *
  *   npm run example:jsbos41
  */
@@ -55,7 +55,10 @@ async function main() {
     .withMemory(memory, { limit: 3, autoRemember: true })
     .withGoalTools(goalStore)
     .withJobTools(jobs)
-    .withPlanTool(true);
+    .withPlanTool(true)
+    // jsbos 4.1.39: the workspace whose MODEL.md frontmatter tunes this
+    // agent's sampling (temperature, max_tokens, reasoning_effort, api_mode).
+    .withWorkspaceRoot(process.cwd());
 
   const agent = await builder.start();
 

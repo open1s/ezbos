@@ -1,6 +1,6 @@
 {
   "name": "@open1s/ezbos",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Simple BrainOS - Easy wrapper for @open1s/jsbos",
   "type": "module",
   "main": "./dist/index.js",
@@ -47,7 +47,7 @@
     "url": "https://github.com/open1s/ezbos"
   },
   "dependencies": {
-    "@open1s/jsbos": "^4.1.47",
+    "@open1s/jsbos": "^4.1.49",
     "zod": "^4.6.5"
   },
   "devDependencies": {

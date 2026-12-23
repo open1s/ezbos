@@ -14,7 +14,7 @@ function definitionsInner(all: any[], offered: any[]) {
 
 describe('jsbos runtime pin', () => {
   it('runs on the jsbos the package depends on', () => {
-    assert.equal(ez.jsbos.version(), '4.1.47');
+    assert.equal(ez.jsbos.version(), '4.1.49');
   });
 });
 

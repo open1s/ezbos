@@ -2,14 +2,15 @@
 
 Simple BrainOS - Easy wrapper for [@open1s/jsbos](https://www.npmjs.com/package/@open1s/jsbos). Build AI agents with tools, hooks, plugins, MCP, skills, and messaging.
 
-This release tracks `@open1s/jsbos` 4.1.47. Every run-shape option and agent
+This release tracks `@open1s/jsbos` 4.1.49. Every run-shape option and agent
 capability that 4.1.27 added stays reachable from ezbos, the 4.1.36 request
-hygiene runs underneath unchanged code, and 4.1.39's `MODEL.md` workspace tune
-is now steerable from ezbos: `workspaceRoot` (constructor option,
-`withWorkspaceRoot()`, or a `BrainOS`-level default) names the workspace whose
-`MODEL.md` tunes an agent's sampling. The rate limiter also gained
-`rateLimitRetryBackoffSecs` and `rateLimitAutoWait`, both exposed through
-`withResilience()`.
+hygiene and 4.1.48's run safety (finite execution budget, deterministic loop
+detection and bounded recovery) run underneath unchanged code, and 4.1.39's
+`MODEL.md` workspace tune is steerable from ezbos: `workspaceRoot`
+(constructor option, `withWorkspaceRoot()`, or a `BrainOS`-level default) names
+the workspace whose `MODEL.md` tunes an agent's sampling. The rate limiter also
+gained `rateLimitRetryBackoffSecs` and `rateLimitAutoWait`, both exposed
+through `withResilience()`.
 
 ## Install
 

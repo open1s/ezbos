@@ -461,7 +461,7 @@ export class AgentBuilder {
     return this;
   }
 
-  /** Register the `job_output` / `job_kill` tools against `jobs`. */
+  /** Register the `poll_job` / `kill_job` tools against `jobs`. */
   withJobTools(jobs: any, session = 'default'): this {
     this._jobRegistries.push({ jobs, session });
     return this;
@@ -1275,7 +1275,7 @@ export class Agent {
     return this._inner.addGoalTools(store);
   }
 
-  /** Register `job_output` / `job_kill` against `jobs`; returns the count. */
+  /** Register `poll_job` / `kill_job` against `jobs`; returns the count. */
   addJobTools(jobs: any, session = 'default'): number {
     return this._inner.addJobTools(jobs, session);
   }

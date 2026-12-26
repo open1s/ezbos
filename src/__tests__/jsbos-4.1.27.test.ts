@@ -490,6 +490,6 @@ describe('jsbos 4.1.27 re-exports', () => {
     // The installed runtime has moved on (see the runtime pin in
     // jsbos-4.1.36.test.ts); what this file pins is that every 4.1.27
     // surface is still reachable through ezbos.
-    assert.equal(ez.jsbos.version(), '4.1.49');
+    assert.equal(ez.jsbos.version(), '4.1.54');
   });
 });

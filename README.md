@@ -2,7 +2,7 @@
 
 Simple BrainOS - Easy wrapper for [@open1s/jsbos](https://www.npmjs.com/package/@open1s/jsbos). Build AI agents with tools, hooks, plugins, MCP, skills, and messaging.
 
-This release tracks `@open1s/jsbos` 4.1.49. Every run-shape option and agent
+This release tracks `@open1s/jsbos` 4.1.54. Every run-shape option and agent
 capability that 4.1.27 added stays reachable from ezbos, the 4.1.36 request
 hygiene and 4.1.48's run safety (finite execution budget, deterministic loop
 detection and bounded recovery) run underneath unchanged code, and 4.1.39's
@@ -291,7 +291,7 @@ const jobs = new JobRegistry();
 const goal = Goal.create('Ship the 4.1.27 update', 5);
 const agent = await brain.agent('worker')
   .withGoalTools(new GoalStore(goal)) // get_goal / update_goal
-  .withJobTools(jobs, 'session-1')    // job_output / job_kill
+  .withJobTools(jobs, 'session-1')    // poll_job / kill_job
   .withBash('bash', process.cwd(), jobs, 'session-1')
   .start();
 ```
@@ -855,7 +855,7 @@ accept — these are exported from `@open1s/ezbos` too:
 |--------|----------|
 | `Memory`, `withMemory` | lexical long-term memory (see [Memory](#memory)) |
 | `Goal`, `GoalStore` | goal state behind `get_goal` / `update_goal` |
-| `JobRegistry` | the job roster behind `job_output` / `job_kill` |
+| `JobRegistry` | the job roster behind `poll_job` / `kill_job` |
 | `ToolDef`, `ToolRegistry` | native tool definitions and the registry |
 | `SessionManager`, `Config`, `ConfigLoader`, `BusManager` | engine plumbing |
 | `FerrisHost`, `FerrisHarness`, `FerrisManifest`, `FerrisManifestBuilder` | Rust extension hosting |
